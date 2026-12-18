@@ -72,18 +72,6 @@ sql_devices_all =   """
 sql_appevents = """select * from AppEvents order by dateTimeCreated desc"""
 sql_devices_filters = build_devices_filters_sql(NULL_EQUIVALENTS_SQL)
 
-sql_devices_stats = f"""
-                    SELECT
-                        onlineDevices as online,
-                        downDevices as down,
-                        allDevices as 'all',
-                        archivedDevices as archived,
-                        (SELECT COUNT(*) FROM Devices a WHERE devIsNew = 1) as new,
-                        (SELECT COUNT(*) FROM Devices a WHERE devName IN ({NULL_EQUIVALENTS_SQL}) OR devName IS NULL) as unknown
-                    FROM Online_History
-                    ORDER BY scanDate DESC
-                    LIMIT 1
-                    """
 sql_events_pending_alert = "SELECT  * FROM Events where evePendingAlertEmail is not 0"
 sql_events_all = "SELECT rowid, * FROM Events ORDER BY eveDateTime DESC"
 sql_settings = "SELECT  * FROM Settings"

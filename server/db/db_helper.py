@@ -75,6 +75,24 @@ def get_device_condition_clause(device_status):
 
 
 # -------------------------------------------------------------------------------
+def tile(key, label):
+    """Build a zero-safe count column for a device status."""
+    return f'COALESCE(SUM(CASE WHEN {get_device_condition_clause(key)} THEN 1 ELSE 0 END), 0) AS "{label}"'
+
+
+def get_sql_devices_stats():
+    """Build the MQTT statistics query using the same status filters as the device tiles."""
+    return f"""
+        SELECT {tile('connected', 'online')},
+               {tile('down', 'down')},
+               {tile('all', 'all')},
+               {tile('archived', 'archived')},
+               {tile('new', 'new')},
+               {tile('unknown', 'unknown')}
+        FROM DevicesView
+    """
+
+
 def get_sql_devices_tiles():
     """Build the device tiles count SQL using get_device_conditions() to avoid duplicating filter logic.
 
@@ -98,9 +116,6 @@ def get_sql_devices_tiles():
         f"(instr(Statuses.setValue, '{sk}') > 0 AND {get_device_condition_clause(ck)})"
         for sk, ck in my_devices_setting_map
     )
-
-    def tile(key, label):
-        return f'COALESCE(SUM(CASE WHEN {get_device_condition_clause(key)} THEN 1 ELSE 0 END), 0) AS "{label}"'
 
     return f"""
                         WITH Statuses AS (
