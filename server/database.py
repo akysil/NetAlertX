@@ -3,10 +3,10 @@
 import sqlite3
 
 # Register NetAlertX modules
-from const import fullDbPath, sql_devices_stats, sql_devices_all
+from const import fullDbPath, sql_devices_all
 
 from logger import mylog
-from db.db_helper import get_table_json, json_obj
+from db.db_helper import get_sql_devices_stats, get_table_json, json_obj
 from workflows.app_events import AppEvent_obj
 from db.db_upgrade import (
     ensure_column,
@@ -349,22 +349,8 @@ class DB:
 
 
 def get_device_stats(db):
-    """
-    Retrieve device statistics from the database.
-
-    Args:
-        db: A database connection or handler object that provides a `read_one` method.
-
-    Returns:
-        The result of the `read_one` method executed with the `sql_devices_stats` query,
-        typically containing statistics such as the number of devices online, down, all,
-        archived, new, or unknown.
-
-    Raises:
-        Any exceptions raised by the underlying database handler.
-    """
-    # columns = ["online","down","all","archived","new","unknown"]
-    return db.read_one(sql_devices_stats)
+    """Return current UI counts in MQTT payload order."""
+    return db.read_one(get_sql_devices_stats())
 
 
 def get_all_devices(db):

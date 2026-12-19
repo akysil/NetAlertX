@@ -9,16 +9,19 @@ Tests verify that:
   correlated EXISTS) 9 times per call.
 """
 
+from contextlib import closing
 import sys
 import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from db_test_helpers import (  # noqa: E402
     make_db,
+    minutes_ago,
     make_device_dict,
     insert_device_from_dict,
 )
 
+from database import DB, get_device_stats  # noqa: E402
 from db.db_helper import get_sql_devices_tiles  # noqa: E402
 
 
@@ -116,3 +119,31 @@ class TestDevicesTilesCounts:
             )
         finally:
             conn.close()
+
+
+def test_mqtt_stats_without_history():
+    """An empty installation publishes six zeros."""
+    with closing(make_db()) as conn:
+        db = DB()
+        db.sql = conn.cursor()
+        assert tuple(get_device_stats(db)) == (0, 0, 0, 0, 0, 0)
+
+
+def test_mqtt_stats_follow_current_device_filters():
+    """MQTT reports live UI counts in publisher order even with stale scan history."""
+    with closing(make_db()) as conn:
+        db = DB()
+        db.sql = conn.cursor()
+
+        conn.execute("INSERT INTO Online_History (onlineDevices, downDevices, allDevices, archivedDevices) VALUES (1, 2, 6, 1)")
+        for device in [
+            make_device_dict("aa:bb:cc:dd:ee:01", devIsNew=1, devName="(unknown)"),
+            make_device_dict("aa:bb:cc:dd:ee:02", devPresentLastScan=0, devName=None),
+            make_device_dict("aa:bb:cc:dd:ee:03", devPresentLastScan=0, devAlertDown=0),
+            make_device_dict("aa:bb:cc:dd:ee:04", devPresentLastScan=0, devCanSleep=1, devLastConnection=minutes_ago(5)),
+            make_device_dict("aa:bb:cc:dd:ee:05", devIsArchived=1),
+            make_device_dict("aa:bb:cc:dd:ee:06", devIsArchived=1, devPresentLastScan=0, devIsNew=1, devName=""),
+        ]:
+            insert_device_from_dict(conn, device)
+
+        assert tuple(get_device_stats(db)) == (2, 1, 4, 2, 1, 2)
